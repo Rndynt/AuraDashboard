@@ -154,8 +154,7 @@ export class DashboardRepository implements IDashboardRepository {
         tenantId, 
         error: error.message, 
         stack: error.stack,
-        errorType: error.constructor.name,
-        fullError: JSON.stringify(error, Object.getOwnPropertyNames(error))
+        errorType: error.constructor.name
       });
       throw error;
     }

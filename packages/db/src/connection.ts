@@ -23,7 +23,7 @@ export async function withTransaction<T>(
 ): Promise<T> {
   return await db.transaction(async (tx) => {
     if (tenantId) {
-      await tx.execute(sql`SET LOCAL app.tenant_id = ${tenantId}`);
+      await tx.execute(sql.raw(`SET LOCAL app.tenant_id = '${tenantId}'`));
     }
     return await fn(tx);
   });
