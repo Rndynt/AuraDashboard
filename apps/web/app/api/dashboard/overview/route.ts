@@ -49,7 +49,10 @@ export async function GET(request: NextRequest) {
         .where(eq(memberships.tenantId, tenantId));
 
       // Get active sessions count (simplified for now)
-      const activeSessionsCount = { count: 1 }; // Hardcoded temporarily
+      const [activeSessionsCount] = await tx
+      .select({ count: count() })
+      .from(session)
+      .where(gte(session.expiresAt, new Date()));
 
       // Get API keys count
       const [apiKeysCount] = await tx
