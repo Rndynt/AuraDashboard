@@ -14,12 +14,16 @@ import type { DashboardRepository as IDashboardRepository } from "../../domain/r
 
 export class DashboardRepository implements IDashboardRepository {
   async getDashboardOverview(tenantId: string): Promise<DashboardOverview> {
-    return await withTransaction(async (tx) => {
-      // Get member count
-      const [memberCount] = await tx
-        .select({ count: count() })
-        .from(memberships)
-        .where(eq(memberships.tenantId, tenantId));
+    try {
+      logger.info('Starting getDashboardOverview', { tenantId });
+      
+      return await withTransaction(async (tx) => {
+        // Get member count
+        logger.info('Getting member count', { tenantId });
+        const [memberCount] = await tx
+          .select({ count: count() })
+          .from(memberships)
+          .where(eq(memberships.tenantId, tenantId));
 
       // Get active sessions count (from last 24 hours)
       const last24Hours = new Date();
@@ -145,6 +149,16 @@ export class DashboardRepository implements IDashboardRepository {
         ],
       };
     }, tenantId);
+    } catch (error) {
+      logger.error('Error in getDashboardOverview', { 
+        tenantId, 
+        error: error.message, 
+        stack: error.stack,
+        errorType: error.constructor.name,
+        fullError: JSON.stringify(error, Object.getOwnPropertyNames(error))
+      });
+      throw error;
+    }
   }
 
   private formatActivityDescription(action: string, resource: string, metadata: any): string {
