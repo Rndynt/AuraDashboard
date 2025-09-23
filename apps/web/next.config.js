@@ -7,9 +7,10 @@ const nextConfig = {
   // Allow specific dev origins for Replit proxy
   allowedDevOrigins: process.env.NODE_ENV === 'development' ? [
     `https://${process.env.REPLIT_DOMAINS}`,
+    `https://${process.env.REPLIT_DEV_DOMAIN}`,
     'http://localhost:5000',
-    'http://127.0.0.1:5000',
-    'http://0.0.0.0:5000',
+    'http://127.0.0.1:5000', 
+    'http://0.0.0.0:5000'
   ].filter(Boolean) : [],
   // Disable build activity indicator in development for Replit
   devIndicators: process.env.NODE_ENV === 'development' ? {
