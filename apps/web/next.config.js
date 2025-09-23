@@ -4,8 +4,13 @@ const nextConfig = {
     serverComponentsExternalPackages: ['better-auth', '@oslojs/crypto', '@oslojs/encoding', '@oslojs/algorithm'],
     allowedRevalidateHeaderKeys: ['x-revalidate'],
   },
-  // Disable all origin checking in development for Replit
-  allowedDevOrigins: process.env.NODE_ENV === 'development' ? ['*'] : [],
+  // Allow specific dev origins for Replit proxy
+  allowedDevOrigins: process.env.NODE_ENV === 'development' ? [
+    `https://${process.env.REPLIT_DOMAINS}`,
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+    'http://0.0.0.0:5000',
+  ].filter(Boolean) : [],
   // Disable build activity indicator in development for Replit
   devIndicators: process.env.NODE_ENV === 'development' ? {
     buildActivity: false,
