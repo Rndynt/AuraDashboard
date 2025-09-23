@@ -1,20 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@acme/auth';
-import { db, withTransaction } from '@acme/db/connection';
-import { memberships, auditLogs, apiKeys, session } from '@acme/db/schema';
-import { eq, count, desc, gte, sql } from 'drizzle-orm';
 import { getUserPermissions } from '@acme/rbac/guards';
 import { PERMISSIONS } from '@acme/rbac/permissions';
 import { AppError } from '@acme/core/errors';
 import { logger } from '@acme/core/logger';
+import { DashboardRepository } from '@acme/modules/dashboard/infrastructure/repositories/dashboard-repository';
 
 export async function GET(request: NextRequest) {
+  let tenantId: string | null = null;
+  let userSession: any = null;
+  
   try {
-    const session = await auth.api.getSession({
+    userSession = await auth.api.getSession({
       headers: request.headers,
     });
 
-    if (!session?.user) {
+    if (!userSession?.user) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const tenantId = searchParams.get('tenantId');
+    tenantId = searchParams.get('tenantId');
 
     if (!tenantId) {
       return NextResponse.json(
@@ -31,86 +32,21 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Ensure tenantId is treated as a string UUID
+    const tenantUUID = tenantId as string;
+
     // Check permissions
-    const userPermissions = await getUserPermissions(session.user.id, tenantId);
-    if (!session.user.isSuperuser && !userPermissions.includes(PERMISSIONS.DASHBOARD_VIEW)) {
+    const userPermissions = await getUserPermissions(userSession.user.id, tenantUUID);
+    if (!userSession.user.isSuperuser && !userPermissions.includes(PERMISSIONS.DASHBOARD_VIEW)) {
       return NextResponse.json(
         { error: 'Forbidden' },
         { status: 403 }
       );
     }
 
-    // Get dashboard overview data within tenant context
-    const overview = await withTransaction(async (tx) => {
-      // Get member count
-      const [memberCount] = await tx
-        .select({ count: count() })
-        .from(memberships)
-        .where(eq(memberships.tenantId, tenantId));
-
-      // Get active sessions count (simplified for now)
-      const [activeSessionsCount] = await tx
-      .select({ count: count() })
-      .from(session)
-      .where(gte(session.expiresAt, new Date()));
-
-      // Get API keys count
-      const [apiKeysCount] = await tx
-        .select({ count: count() })
-        .from(apiKeys)
-        .where(eq(apiKeys.tenantId, tenantId));
-
-      // Get recent audit logs
-      const recentLogs = await tx
-        .select({
-          id: auditLogs.id,
-          action: auditLogs.action,
-          resource: auditLogs.resource,
-          createdAt: auditLogs.createdAt,
-        })
-        .from(auditLogs)
-        .where(eq(auditLogs.tenantId, tenantId))
-        .orderBy(desc(auditLogs.createdAt))
-        .limit(5);
-
-      // Calculate activity metrics for the last 30 days
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-      const [activityMetrics] = await tx
-        .select({
-          totalEvents: sql<number>`count(*)`,
-          uniqueActors: sql<number>`count(distinct actor_user_id)`,
-        })
-        .from(auditLogs)
-        .where(
-          eq(auditLogs.tenantId, tenantId) && 
-          gte(auditLogs.createdAt, thirtyDaysAgo)
-        );
-
-      return {
-        stats: {
-          totalMembers: memberCount.count,
-          activeSessions: activeSessionsCount.count,
-          apiKeys: apiKeysCount.count,
-          totalEvents: activityMetrics?.totalEvents || 0,
-          uniqueActors: activityMetrics?.uniqueActors || 0,
-        },
-        recentActivity: recentLogs,
-        onboardingProgress: {
-          completed: 3,
-          total: 6,
-          steps: [
-            { id: 'tenant', title: 'Create tenant account', completed: true },
-            { id: 'auth', title: 'Set up authentication', completed: true },
-            { id: 'roles', title: 'Configure roles & permissions', completed: true },
-            { id: 'members', title: 'Invite team members', completed: false },
-            { id: 'apikeys', title: 'Set up API keys', completed: false },
-            { id: 'audit', title: 'Configure audit logging', completed: false },
-          ],
-        },
-      };
-    }, tenantId);
+    // Use repository for cleaner, consistent logic
+    const dashboardRepository = new DashboardRepository();
+    const overview = await dashboardRepository.getDashboardOverview(tenantUUID);
 
     return NextResponse.json(overview);
   } catch (error) {
@@ -121,7 +57,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    logger.error('Failed to fetch dashboard overview:', error);
+    logger.error('Failed to fetch dashboard overview:', {
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      tenantId: tenantId || 'unknown',
+      userId: userSession?.user?.id || 'unknown'
+    });
+    
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

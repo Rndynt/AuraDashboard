@@ -3,7 +3,7 @@ import {
   memberships, 
   auditLogs, 
   apiKeys, 
-  sessions, 
+  session, 
   users 
 } from '@acme/db/schema';
 import { eq, count, desc, gte, sql, and } from 'drizzle-orm';
@@ -31,12 +31,12 @@ export class DashboardRepository implements IDashboardRepository {
       
       const [activeSessionsCount] = await tx
         .select({ count: count() })
-        .from(sessions)
-        .innerJoin(memberships, eq(sessions.userId, memberships.userId))
+        .from(session)
+        .innerJoin(memberships, eq(session.userId, memberships.userId))
         .where(
           and(
             eq(memberships.tenantId, tenantId),
-            gte(sessions.expiresAt, new Date())
+            gte(session.expiresAt, new Date())
           )
         );
 
