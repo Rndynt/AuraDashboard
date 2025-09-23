@@ -1,4 +1,11 @@
 packages:
-  - "apps/*"
-  - "packages/*"
-  - "packages/modules/*"
+  - apps/*
+  - packages/*
+  - packages/modules/*
+
+ignoredBuiltDependencies:
+  - '@tailwindcss/oxide'
+  - bcrypt
+  - bufferutil
+  - esbuild
+  - unrs-resolver
